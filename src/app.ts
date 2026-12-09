@@ -28,6 +28,7 @@ import { LayoutController, type PaneLayout } from "./ui/layout-controller";
 import { SettingsPanel } from "./ui/settings-panel";
 import { ensureAppStyles } from "./ui/styles";
 import { TabContextMenu } from "./ui/tab-context-menu";
+import { copyText, openInNewTab } from "./ui/browser-actions";
 import { setIcon } from "./ui/icons";
 import { PreviewController, type PreviewLoader } from "./preview/upstream-preview-controller";
 import { CreditWidget } from "./credit/credit-widget";
@@ -93,9 +94,9 @@ class LinuxDoApp {
     this.pageTools = new PageToolsClient({
       isEmbedded: false,
       isSplitHost: () => document.body.classList.contains("ldu-layout-active"),
-      allowOwnerView: Boolean(getTopicInfo(location.href, location.href)),
       ...(this.options.loadOwnerView ? { loadOwnerView: this.options.loadOwnerView } : {}),
     });
+    this.pageTools.setActive(classifyRoute(location.href) === "topic");
     this.pageTools.setConfig(this.getPageToolsConfig());
     this.preview = new PreviewController({
       isEnabled: () => this.settings.enabled && this.settings.previewEnabled,
@@ -307,6 +308,7 @@ class LinuxDoApp {
       this.lastRoute = location.href;
     }
     const route = classifyRoute(location.href);
+    this.pageTools.setActive(route === "topic");
     const shouldHostSplit = this.settings.enabled
       && this.settings.tabsEnabled
       && (isSplitRoute(location.href) || this.tabStore.getTabs().length > 0);
@@ -569,6 +571,8 @@ class LinuxDoApp {
       minimalHideTags: minimalModeEnabled && this.settings.minimalHideTags,
       lowEndOptimizationEnabled: this.settings.enabled && this.settings.lowEndOptimizationEnabled,
       base64Enabled: this.settings.enabled && this.settings.base64Enabled,
+      autoBase64Enabled: this.settings.enabled && this.settings.autoBase64Enabled,
+      externalLinksEnabled: this.settings.enabled && this.settings.externalLinksEnabled,
     };
   }
 
@@ -860,12 +864,7 @@ class LinuxDoApp {
 
   private openTabInBrowser(tabId: string): void {
     const tab = this.tabStore.get(tabId);
-    if (!tab) return;
-    const anchor = document.createElement("a");
-    anchor.href = tab.url;
-    anchor.target = "_blank";
-    anchor.rel = "noopener noreferrer";
-    anchor.click();
+    if (tab) openInNewTab(document, tab.url);
   }
 
   private reloadTab(tabId: string): void {
@@ -879,20 +878,7 @@ class LinuxDoApp {
 
   private async copyTabLink(tabId: string): Promise<void> {
     const tab = this.tabStore.get(tabId);
-    if (!tab) return;
-    try {
-      await navigator.clipboard.writeText(tab.url);
-      return;
-    } catch {
-      const textarea = document.createElement("textarea");
-      textarea.value = tab.url;
-      textarea.style.position = "fixed";
-      textarea.style.opacity = "0";
-      document.body.append(textarea);
-      textarea.select();
-      document.execCommand("copy");
-      textarea.remove();
-    }
+    if (tab) await copyText(document, tab.url);
   }
 
   private bookmarkTab(tabId: string): void {

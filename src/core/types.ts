@@ -26,6 +26,8 @@ export interface Settings {
   previewEnabled: boolean;
   creditEnabled: boolean;
   base64Enabled: boolean;
+  autoBase64Enabled: boolean;
+  externalLinksEnabled: boolean;
   previewClickMode: "double" | "single";
   maxLiveFrames: number;
   maxOpenTabs: number;

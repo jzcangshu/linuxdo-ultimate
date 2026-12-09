@@ -1,9 +1,12 @@
 import { getTopicInfo } from "./routes";
 import { Base64ToolController } from "../ui/base64-tool";
+import { TopicContentTools } from "./topic-content-tools";
 
 export interface TopicToolsConfig {
   ownerOnlyEnabled: boolean;
   base64Enabled: boolean;
+  autoBase64Enabled: boolean;
+  externalLinksEnabled: boolean;
 }
 
 export interface TopicToolsOptions {
@@ -13,11 +16,15 @@ export interface TopicToolsOptions {
   isSplitHost?: () => boolean;
   navigate?: (url: string) => void;
   base64Enabled?: boolean;
+  autoBase64Enabled?: boolean;
+  externalLinksEnabled?: boolean;
 }
 
 const DEFAULT_CONFIG: TopicToolsConfig = {
   ownerOnlyEnabled: true,
   base64Enabled: true,
+  autoBase64Enabled: true,
+  externalLinksEnabled: true,
 };
 
 const OWNER_STATE_KEY = "linuxdo-ultimate:owner-view:v2";
@@ -83,6 +90,7 @@ export class TopicToolsController {
   private readonly isSplitHost: () => boolean;
   private readonly navigate: (url: string) => void;
   private readonly base64Tool: Base64ToolController;
+  private readonly contentTools: TopicContentTools;
 
   constructor(options: TopicToolsOptions = {}) {
     this.win = options.window ?? window;
@@ -91,14 +99,17 @@ export class TopicToolsController {
     this.isSplitHost = options.isSplitHost ?? (() => this.doc.body?.classList.contains("ldu-layout-active") === true);
     this.navigate = options.navigate ?? ((url) => this.win.location.assign(url));
     this.base64Tool = new Base64ToolController({ window: this.win, document: this.doc, observeMutations: false });
+    this.contentTools = new TopicContentTools(this.win, this.doc);
     if (options.base64Enabled !== undefined) this.config.base64Enabled = options.base64Enabled;
+    if (options.autoBase64Enabled !== undefined) this.config.autoBase64Enabled = options.autoBase64Enabled;
+    if (options.externalLinksEnabled !== undefined) this.config.externalLinksEnabled = options.externalLinksEnabled;
   }
 
   start(): this {
     if (this.started) return this;
     this.started = true;
     this.base64Tool.start();
-    this.base64Tool.setActive(this.active && this.config.base64Enabled);
+    this.syncToolActivity();
     this.syncObserver();
     this.queueApply();
     return this;
@@ -107,6 +118,7 @@ export class TopicToolsController {
   stop(clearNativeFilter = false): void {
     this.disconnectObserver();
     this.base64Tool.stop();
+    this.contentTools.setState(false, false, false);
     this.unbindDocumentClick();
     this.started = false;
     this.applyQueued = false;
@@ -120,11 +132,13 @@ export class TopicToolsController {
     const previous = this.config.ownerOnlyEnabled;
     const next = { ...this.config, ...patch };
     const base64Changed = next.base64Enabled !== this.config.base64Enabled;
-    if (next.ownerOnlyEnabled === previous && !base64Changed) return;
+    const autoBase64Changed = next.autoBase64Enabled !== this.config.autoBase64Enabled;
+    const linksChanged = next.externalLinksEnabled !== this.config.externalLinksEnabled;
+    if (next.ownerOnlyEnabled === previous && !base64Changed && !autoBase64Changed && !linksChanged) return;
     this.config = next;
-    this.base64Tool.setActive(this.active && next.base64Enabled);
-    if (next.ownerOnlyEnabled === previous) return;
+    this.syncToolActivity();
     this.syncObserver();
+    if (next.ownerOnlyEnabled === previous) return;
     if (!next.ownerOnlyEnabled) {
       this.doc.getElementById("ldu-owner-toggle")?.remove();
       this.clearNativeOwnerFilter();
@@ -136,9 +150,15 @@ export class TopicToolsController {
   setActive(active: boolean): void {
     if (this.active === active) return;
     this.active = active;
-    this.base64Tool.setActive(active && this.config.base64Enabled);
+    this.syncToolActivity();
     this.syncObserver();
     if (active) this.queueApply();
+  }
+
+  private syncToolActivity(): void {
+    const active = this.started && this.active;
+    this.base64Tool.setActive(active && this.config.base64Enabled);
+    this.contentTools.setState(active, this.config.autoBase64Enabled, this.config.externalLinksEnabled);
   }
 
   private queueApply(): void {
@@ -190,13 +210,13 @@ export class TopicToolsController {
   }
 
   private syncObserver(): void {
-    const shouldObserve = this.started && this.active && this.config.ownerOnlyEnabled;
-    if (!shouldObserve) {
+    const active = this.started && this.active;
+    if (active && this.config.ownerOnlyEnabled) this.bindDocumentClick();
+    else this.unbindDocumentClick();
+    if (!active || (!this.config.ownerOnlyEnabled && !this.config.base64Enabled && !this.config.autoBase64Enabled)) {
       this.disconnectObserver();
-      this.unbindDocumentClick();
       return;
     }
-    this.bindDocumentClick();
     if (this.observer) return;
     const Observer = (this.win as Window & typeof globalThis).MutationObserver;
     const target = this.doc.body ?? this.doc.documentElement;
@@ -253,7 +273,9 @@ export class TopicToolsController {
   };
 
   private handleMutations(records: MutationRecord[]): void {
+    this.contentTools.handleMutations(records);
     this.base64Tool.refresh();
+    if (!this.config.ownerOnlyEnabled) return;
     if (this.getTopicId() !== this.lastOwnerTopicId) {
       this.queueApply();
       return;
@@ -530,6 +552,11 @@ export class TopicToolsController {
 export function installTopicTools(options: TopicToolsOptions = {}): TopicToolsController {
   const win = options.window ?? window;
   if (win.__LDU_TOPIC_TOOLS__) {
+    win.__LDU_TOPIC_TOOLS__.setConfig({
+      ...(options.base64Enabled !== undefined ? { base64Enabled: options.base64Enabled } : {}),
+      ...(options.autoBase64Enabled !== undefined ? { autoBase64Enabled: options.autoBase64Enabled } : {}),
+      ...(options.externalLinksEnabled !== undefined ? { externalLinksEnabled: options.externalLinksEnabled } : {}),
+    });
     win.__LDU_TOPIC_TOOLS__.start();
     return win.__LDU_TOPIC_TOOLS__;
   }

@@ -25,5 +25,13 @@ describe("extension release archive", () => {
     ]);
     expect(manifest.name).toBe("Linux Do Ultimate");
     expect(manifest.version).toBe(packageJson.version);
+
+    const directory = browser === "chrome" ? "extension" : "extension-firefox";
+    const scripts = ["host.js", "bridge.js", "frame-runtime.js", "topic-tools-runtime.js"];
+    await Promise.all(scripts.map(async (script) => {
+      const packaged = strFromU8(files[script]!).replaceAll("\r\n", "\n");
+      const built = (await readFile(`dist/${directory}/${script}`, "utf8")).replaceAll("\r\n", "\n");
+      expect(packaged === built, `${script} in the ${browser} archive matches the build`).toBe(true);
+    }));
   });
 });

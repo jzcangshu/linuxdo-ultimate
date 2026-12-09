@@ -1,9 +1,11 @@
 import {
   applyStaticPageToolsConfig,
   DEFAULT_PAGE_TOOLS_CONFIG,
+  isAutoBase64Enabled,
   samePageToolsConfig,
   type PageToolsConfig,
 } from "./page-tools-config";
+import type { TopicToolsConfig } from "./topic-tools";
 
 export type { PageToolsConfig } from "./page-tools-config";
 
@@ -13,10 +15,12 @@ export interface OwnerViewOptions {
   isEmbedded?: boolean;
   isSplitHost?: () => boolean;
   base64Enabled?: boolean;
+  autoBase64Enabled?: boolean;
+  externalLinksEnabled?: boolean;
 }
 
 export interface OwnerViewController {
-  setConfig?(patch: { base64Enabled: boolean; ownerOnlyEnabled?: boolean }): void;
+  setConfig?(patch: Partial<TopicToolsConfig>): void;
   setActive(active: boolean): void;
   stop(clearNativeFilter?: boolean): void;
 }
@@ -53,6 +57,8 @@ export class PageToolsClient {
     this.ownerController?.setConfig?.({
       ownerOnlyEnabled: next.ownerOnlyEnabled,
       base64Enabled: next.base64Enabled !== false,
+      autoBase64Enabled: isAutoBase64Enabled(next),
+      externalLinksEnabled: next.externalLinksEnabled === true,
     });
     this.syncOwnerView();
   }
@@ -139,6 +145,8 @@ export class PageToolsClient {
       ...(this.options.isEmbedded !== undefined ? { isEmbedded: this.options.isEmbedded } : {}),
       ...(this.options.isSplitHost ? { isSplitHost: this.options.isSplitHost } : {}),
       base64Enabled: this.config.base64Enabled !== false,
+      autoBase64Enabled: isAutoBase64Enabled(this.config),
+      externalLinksEnabled: this.config.externalLinksEnabled === true,
     });
     this.ownerController.setActive(true);
   }

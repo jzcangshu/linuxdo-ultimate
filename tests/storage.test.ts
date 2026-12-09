@@ -30,6 +30,8 @@ describe("storage", () => {
     expect(settings.previewEnabled).toBe(false);
     expect(settings.creditEnabled).toBe(true);
     expect(settings.base64Enabled).toBe(true);
+    expect(settings.autoBase64Enabled).toBe(true);
+    expect(settings.externalLinksEnabled).toBe(true);
     expect(settings.restoreSession).toBe(false);
     expect(settings.colorizeTabs).toBe(true);
     expect(settings.tabPresentation).toBe("horizontal");
@@ -39,6 +41,15 @@ describe("storage", () => {
     expect(settings.minimalHideNotices).toBe(true);
     expect(settings.minimalHideCategoryBadges).toBe(true);
     expect(settings.minimalHideTags).toBe(true);
+  });
+
+  it("preserves the former Base64 opt-out and saves independent tool selections", () => {
+    const formerSettings = normalizeSettings({ schemaVersion: 5, base64Enabled: false });
+    expect(formerSettings).toMatchObject({ base64Enabled: false, autoBase64Enabled: false, externalLinksEnabled: true });
+
+    const storage = new MemoryStorage();
+    saveSettings(storage, { ...formerSettings, autoBase64Enabled: true, externalLinksEnabled: false });
+    expect(loadSettings(storage)).toMatchObject({ base64Enabled: false, autoBase64Enabled: true, externalLinksEnabled: false });
   });
 
   it("normalizes vertical tab presentation without changing the settings schema", () => {

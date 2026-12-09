@@ -6,7 +6,11 @@ export interface PageToolsConfig {
   minimalHideTags: boolean;
   lowEndOptimizationEnabled: boolean;
   base64Enabled?: boolean;
+  autoBase64Enabled?: boolean;
+  externalLinksEnabled?: boolean;
 }
+
+export type PageToolsConfigInput = Partial<Record<keyof PageToolsConfig, unknown>>;
 
 export const DEFAULT_PAGE_TOOLS_CONFIG: PageToolsConfig = {
   ownerOnlyEnabled: false,
@@ -23,24 +27,34 @@ export function writeFramePageToolsConfig(frame: HTMLIFrameElement, config: Page
 }
 
 export function readFramePageToolsConfig(frame: Element | null): PageToolsConfig | null {
-  if (!(frame instanceof HTMLElement)) return null;
-  const encoded = frame.dataset.lduPageTools;
+  const encoded = frame?.getAttribute("data-ldu-page-tools");
   if (!encoded) return null;
   try {
-    const source = JSON.parse(encoded) as Partial<PageToolsConfig> | null;
+    const source = JSON.parse(encoded) as PageToolsConfigInput | null;
     if (!source || typeof source !== "object") return null;
-    return {
-      ownerOnlyEnabled: source.ownerOnlyEnabled === true,
-      minimalHidePosters: source.minimalHidePosters === true,
-      minimalHideNotices: source.minimalHideNotices === true,
-      minimalHideCategoryBadges: source.minimalHideCategoryBadges === true,
-      minimalHideTags: source.minimalHideTags === true,
-      lowEndOptimizationEnabled: source.lowEndOptimizationEnabled === true,
-      base64Enabled: source.base64Enabled !== false,
-    };
+    return normalizePageToolsConfig(source);
   } catch {
     return null;
   }
+}
+
+export function normalizePageToolsConfig(source: PageToolsConfigInput): PageToolsConfig {
+  const base64Enabled = source.base64Enabled !== false;
+  return {
+    ownerOnlyEnabled: source.ownerOnlyEnabled === true,
+    minimalHidePosters: source.minimalHidePosters === true,
+    minimalHideNotices: source.minimalHideNotices === true,
+    minimalHideCategoryBadges: source.minimalHideCategoryBadges === true,
+    minimalHideTags: source.minimalHideTags === true,
+    lowEndOptimizationEnabled: source.lowEndOptimizationEnabled === true,
+    base64Enabled,
+    autoBase64Enabled: typeof source.autoBase64Enabled === "boolean" ? source.autoBase64Enabled : base64Enabled,
+    externalLinksEnabled: source.externalLinksEnabled === true,
+  };
+}
+
+export function isAutoBase64Enabled(config: PageToolsConfig): boolean {
+  return config.autoBase64Enabled ?? (config.base64Enabled !== false);
 }
 
 export function applyStaticPageToolsConfig(
@@ -62,7 +76,9 @@ export function samePageToolsConfig(left: PageToolsConfig, right: PageToolsConfi
     && left.minimalHideCategoryBadges === right.minimalHideCategoryBadges
     && left.minimalHideTags === right.minimalHideTags
     && left.lowEndOptimizationEnabled === right.lowEndOptimizationEnabled
-    && (left.base64Enabled !== false) === (right.base64Enabled !== false);
+    && (left.base64Enabled !== false) === (right.base64Enabled !== false)
+    && isAutoBase64Enabled(left) === isAutoBase64Enabled(right)
+    && (left.externalLinksEnabled === true) === (right.externalLinksEnabled === true);
 }
 
 function setDataset(

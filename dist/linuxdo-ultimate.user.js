@@ -2,7 +2,7 @@
 // @name         Linux Do Ultimate
 // @name:zh-CN   Linux Do Ultimate
 // @namespace    https://linux.do/
-// @version      0.6.20
+// @version      0.8.0
 // @description  Independent split reading, in-page topic tabs, reliable view tracking and multi-tab link previews for Linux.do.
 // @description:zh-CN 持久化分屏阅读、页内帖子标签、阅读计数修复、403 自动过盾与多标签链接预览。
 // @author       Linux.do Community
@@ -40,6 +40,8 @@
     previewEnabled: false,
     creditEnabled: true,
     base64Enabled: true,
+    autoBase64Enabled: true,
+    externalLinksEnabled: true,
     previewClickMode: "double",
     maxLiveFrames: 3,
     maxOpenTabs: 50,
@@ -81,6 +83,8 @@
       previewEnabled: source.previewEnabled === true,
       creditEnabled: source.creditEnabled !== false,
       base64Enabled: source.base64Enabled !== false,
+      autoBase64Enabled: typeof source.autoBase64Enabled === "boolean" ? source.autoBase64Enabled : source.base64Enabled !== false,
+      externalLinksEnabled: source.externalLinksEnabled !== false,
       previewClickMode: source.previewClickMode === "single" ? "single" : "double",
       maxLiveFrames: clampSetting(source.maxLiveFrames, 1, 10, DEFAULT_SETTINGS.maxLiveFrames),
       maxOpenTabs: clampSetting(source.maxOpenTabs, 5, 50, DEFAULT_SETTINGS.maxOpenTabs),
@@ -728,6 +732,34 @@
     const encoded = JSON.stringify(config);
     if (frame.dataset.lduPageTools !== encoded) frame.dataset.lduPageTools = encoded;
   }
+  function readFramePageToolsConfig(frame) {
+    const encoded = frame?.getAttribute("data-ldu-page-tools");
+    if (!encoded) return null;
+    try {
+      const source = JSON.parse(encoded);
+      if (!source || typeof source !== "object") return null;
+      return normalizePageToolsConfig(source);
+    } catch {
+      return null;
+    }
+  }
+  function normalizePageToolsConfig(source) {
+    const base64Enabled = source.base64Enabled !== false;
+    return {
+      ownerOnlyEnabled: source.ownerOnlyEnabled === true,
+      minimalHidePosters: source.minimalHidePosters === true,
+      minimalHideNotices: source.minimalHideNotices === true,
+      minimalHideCategoryBadges: source.minimalHideCategoryBadges === true,
+      minimalHideTags: source.minimalHideTags === true,
+      lowEndOptimizationEnabled: source.lowEndOptimizationEnabled === true,
+      base64Enabled,
+      autoBase64Enabled: typeof source.autoBase64Enabled === "boolean" ? source.autoBase64Enabled : base64Enabled,
+      externalLinksEnabled: source.externalLinksEnabled === true
+    };
+  }
+  function isAutoBase64Enabled(config) {
+    return config.autoBase64Enabled ?? config.base64Enabled !== false;
+  }
   function applyStaticPageToolsConfig(root, navigator2, config) {
     setDataset(root, "lduHidePosters", config.minimalHidePosters);
     setDataset(root, "lduHideNotices", config.minimalHideNotices);
@@ -736,7 +768,7 @@
     setDataset(root, "lduLowEnd", config.lowEndOptimizationEnabled && isLowEndDevice(navigator2));
   }
   function samePageToolsConfig(left, right) {
-    return left.ownerOnlyEnabled === right.ownerOnlyEnabled && left.minimalHidePosters === right.minimalHidePosters && left.minimalHideNotices === right.minimalHideNotices && left.minimalHideCategoryBadges === right.minimalHideCategoryBadges && left.minimalHideTags === right.minimalHideTags && left.lowEndOptimizationEnabled === right.lowEndOptimizationEnabled && left.base64Enabled !== false === (right.base64Enabled !== false);
+    return left.ownerOnlyEnabled === right.ownerOnlyEnabled && left.minimalHidePosters === right.minimalHidePosters && left.minimalHideNotices === right.minimalHideNotices && left.minimalHideCategoryBadges === right.minimalHideCategoryBadges && left.minimalHideTags === right.minimalHideTags && left.lowEndOptimizationEnabled === right.lowEndOptimizationEnabled && left.base64Enabled !== false === (right.base64Enabled !== false) && isAutoBase64Enabled(left) === isAutoBase64Enabled(right) && left.externalLinksEnabled === true === (right.externalLinksEnabled === true);
   }
   function setDataset(root, key, enabled) {
     const next = String(enabled);
@@ -1690,6 +1722,29 @@ ${tab.url}`;
   var APP_STYLE_ID = "linuxdo-ultimate-styles";
   var EMBEDDED_STYLE_ID = "linuxdo-ultimate-embedded-styles";
   var BASE64_TOOL_STYLES = `
+.cooked .ldu-inline-base64 {
+  text-decoration-line: underline;
+  text-decoration-color: var(--tertiary, #0088cc);
+  cursor: pointer;
+}
+.cooked .ldu-inline-base64:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+.ldu-post-copy-status {
+  position: fixed;
+  z-index: 1000004;
+  bottom: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 4px 12px;
+  border: 1px solid var(--primary-low, #d9d9d9);
+  border-radius: 6px;
+  background: var(--secondary, white);
+  color: var(--primary, #222);
+  pointer-events: none;
+}
+
 [data-identifier="post-text-selection-toolbar"] .ldu-base64-trigger {
   flex: 0 0 auto;
 }
@@ -1749,7 +1804,8 @@ ${tab.url}`;
 .ldu-base64-field textarea { width: 100%; min-height: 92px; max-height: 220px; box-sizing: border-box; resize: vertical; border: 1px solid var(--ldu-border, #313131); border-radius: 4px; background: color-mix(in srgb, var(--ldu-text, #ddd) 5%, var(--ldu-surface, #222)); color: var(--ldu-text, #ddd); font: inherit; font-size: 13px; font-weight: 400; line-height: 1.5; padding: 9px 10px; }
 .ldu-base64-field textarea:focus { border-color: var(--ldu-accent, #0088cc); outline: 2px solid color-mix(in srgb, var(--ldu-accent, #0088cc) 35%, transparent); outline-offset: 1px; }
 .ldu-base64-output { background: color-mix(in srgb, var(--ldu-surface-muted, #2a2a2a) 78%, var(--ldu-surface, #222)); }
-.ldu-base64-mode { display: inline-flex; justify-self: start; padding: 2px; border: 1px solid var(--ldu-border, #313131); border-radius: 4px; background: var(--ldu-surface-muted, #2a2a2a); }
+.ldu-base64-options { display: flex; flex-wrap: wrap; gap: 8px; }
+.ldu-base64-mode { display: inline-flex; padding: 2px; border: 1px solid var(--ldu-border, #313131); border-radius: 4px; background: var(--ldu-surface-muted, #2a2a2a); }
 .ldu-base64-mode-button { min-width: 58px; padding: 5px 10px; border: 0; border-radius: 2px; background: transparent; color: var(--primary-medium, #aaa); cursor: pointer; font: inherit; font-size: 12px; font-weight: 600; }
 .ldu-base64-mode-button.is-active { background: var(--ldu-accent, #0088cc); color: #fff; }
 .ldu-base64-status { min-height: 18px; color: var(--primary-medium, #aaa); font-size: 12px; line-height: 1.5; }
@@ -3697,13 +3753,6 @@ ${BASE64_TOOL_STYLES}
           <section class="dc-group ldu-settings-group" aria-labelledby="ldu-settings-style-heading">
             <div class="dc-group-title ldu-settings-group-title" id="ldu-settings-style-heading">\u8BBA\u575B\u7F8E\u5316</div>
             <div class="ldu-settings-parent-group">
-              <label class="dc-row ldu-settings-control">
-                <span class="dc-label-box">
-                  <span class="dc-item-title">\u4E00\u952E Base64</span>
-                  <span class="dc-item-desc">\u9009\u4E2D\u4E00\u6BB5\u6587\u672C\u540E\uFF0C\u5F39\u51FA Base64 \u5DE5\u5177</span>
-                </span>
-                <span class="dc-switch"><input type="checkbox" data-setting="base64Enabled"><span class="dc-slider"></span></span>
-              </label>
               <label class="dc-row ldu-settings-control ldu-settings-parent-row">
                 <span class="dc-label-box">
                   <span class="dc-item-title">\u6781\u7B80\u6A21\u5F0F</span>
@@ -3752,6 +3801,27 @@ ${BASE64_TOOL_STYLES}
                 </div>
               </div>
             </div>
+            <label class="dc-row ldu-settings-control">
+              <span class="dc-label-box">
+                <span class="dc-item-title">\u94FE\u63A5\u589E\u5F3A</span>
+                <span class="dc-item-desc">\u5E26\u7BAD\u5934\u7684\u7AD9\u5916\u94FE\u63A5\u5DE6\u952E\u76F4\u63A5\u6253\u5F00\uFF0C\u53F3\u952E\u590D\u5236\u5730\u5740</span>
+              </span>
+              <span class="dc-switch"><input type="checkbox" data-setting="externalLinksEnabled"><span class="dc-slider"></span></span>
+            </label>
+            <label class="dc-row ldu-settings-control">
+              <span class="dc-label-box">
+                <span class="dc-item-title">\u65E0\u611F Base64 \u89E3\u5BC6</span>
+                <span class="dc-item-desc">\u81EA\u52A8\u663E\u793A\u660E\u6587\uFF0C\u5DE6\u952E\u590D\u5236\uFF0C\u53F3\u952E\u6062\u590D\u539F\u6587</span>
+              </span>
+              <span class="dc-switch"><input type="checkbox" data-setting="autoBase64Enabled"><span class="dc-slider"></span></span>
+            </label>
+            <label class="dc-row ldu-settings-control">
+              <span class="dc-label-box">
+                <span class="dc-item-title">Base\u89E3\u5BC6</span>
+                <span class="dc-item-desc">\u9009\u4E2D\u6587\u5B57\u540E\u6253\u5F00\u5DE5\u5177\uFF0C\u652F\u6301 Base64\uFF0864 \u8FDB\u5236\u7F16\u7801\uFF09\u548C Base58\uFF0858 \u8FDB\u5236\u7F16\u7801\uFF09</span>
+              </span>
+              <span class="dc-switch"><input type="checkbox" data-setting="base64Enabled"><span class="dc-slider"></span></span>
+            </label>
             <label class="dc-row ldu-settings-control">
               <span class="dc-label-box">
                 <span class="dc-item-title">\u5728\u9876\u90E8\u663E\u793A LDC \u6536\u5165</span>
@@ -3904,6 +3974,8 @@ ${BASE64_TOOL_STYLES}
       const minimalHideTags = this.panel.querySelector('[data-setting="minimalHideTags"]');
       const lowEndOptimization = this.panel.querySelector('[data-setting="lowEndOptimizationEnabled"]');
       const base64 = this.panel.querySelector('[data-setting="base64Enabled"]');
+      const autoBase64 = this.panel.querySelector('[data-setting="autoBase64Enabled"]');
+      const externalLinks = this.panel.querySelector('[data-setting="externalLinksEnabled"]');
       const preview = this.panel.querySelector('[data-setting="previewEnabled"]');
       const credit = this.panel.querySelector('[data-setting="creditEnabled"]');
       const live = this.panel.querySelector('[data-setting="maxLiveFrames"]');
@@ -3920,6 +3992,8 @@ ${BASE64_TOOL_STYLES}
       if (minimalHideTags) minimalHideTags.checked = this.settings.minimalHideTags;
       if (lowEndOptimization) lowEndOptimization.checked = this.settings.lowEndOptimizationEnabled;
       if (base64) base64.checked = this.settings.base64Enabled;
+      if (autoBase64) autoBase64.checked = this.settings.autoBase64Enabled;
+      if (externalLinks) externalLinks.checked = this.settings.externalLinksEnabled;
       if (preview) preview.checked = this.settings.previewEnabled;
       if (credit) credit.checked = this.settings.creditEnabled;
       if (live) live.value = String(this.settings.maxLiveFrames);
@@ -4086,6 +4160,46 @@ ${BASE64_TOOL_STYLES}
       this.close();
     }
   };
+
+  // src/ui/browser-actions.ts
+  function openInNewTab(doc, url) {
+    const anchor = doc.createElement("a");
+    anchor.href = url;
+    anchor.target = "_blank";
+    anchor.rel = "noopener noreferrer";
+    anchor.click();
+  }
+  async function copyText(doc, text, output) {
+    try {
+      const clipboard = doc.defaultView?.navigator.clipboard;
+      if (clipboard) {
+        await clipboard.writeText(text);
+        return true;
+      }
+    } catch {
+    }
+    if (!doc.body || !doc.execCommand) return false;
+    const field = output ?? doc.createElement("textarea");
+    const previousFocus = doc.activeElement;
+    if (!output) {
+      field.value = text;
+      field.readOnly = true;
+      field.style.cssText = "position: fixed; opacity: 0; pointer-events: none;";
+      doc.body.append(field);
+    }
+    try {
+      field.focus({ preventScroll: true });
+      field.select();
+      return doc.execCommand("copy");
+    } catch {
+      return false;
+    } finally {
+      if (!output) {
+        field.remove();
+        previousFocus?.focus?.({ preventScroll: true });
+      }
+    }
+  }
 
   // src/preview/upstream-preview-controller.ts
   var PreviewController = class {
@@ -4488,7 +4602,9 @@ ${BASE64_TOOL_STYLES}
       this.applyStaticModes();
       this.ownerController?.setConfig?.({
         ownerOnlyEnabled: next.ownerOnlyEnabled,
-        base64Enabled: next.base64Enabled !== false
+        base64Enabled: next.base64Enabled !== false,
+        autoBase64Enabled: isAutoBase64Enabled(next),
+        externalLinksEnabled: next.externalLinksEnabled === true
       });
       this.syncOwnerView();
     }
@@ -4564,7 +4680,9 @@ ${BASE64_TOOL_STYLES}
         document: this.doc,
         ...this.options.isEmbedded !== void 0 ? { isEmbedded: this.options.isEmbedded } : {},
         ...this.options.isSplitHost ? { isSplitHost: this.options.isSplitHost } : {},
-        base64Enabled: this.config.base64Enabled !== false
+        base64Enabled: this.config.base64Enabled !== false,
+        autoBase64Enabled: isAutoBase64Enabled(this.config),
+        externalLinksEnabled: this.config.externalLinksEnabled === true
       });
       this.ownerController.setActive(true);
     }
@@ -4623,9 +4741,9 @@ ${BASE64_TOOL_STYLES}
       this.pageTools = new PageToolsClient({
         isEmbedded: false,
         isSplitHost: () => document.body.classList.contains("ldu-layout-active"),
-        allowOwnerView: Boolean(getTopicInfo(location.href, location.href)),
         ...this.options.loadOwnerView ? { loadOwnerView: this.options.loadOwnerView } : {}
       });
+      this.pageTools.setActive(classifyRoute(location.href) === "topic");
       this.pageTools.setConfig(this.getPageToolsConfig());
       this.preview = new PreviewController({
         isEnabled: () => this.settings.enabled && this.settings.previewEnabled,
@@ -4819,6 +4937,7 @@ ${BASE64_TOOL_STYLES}
         this.lastRoute = location.href;
       }
       const route = classifyRoute(location.href);
+      this.pageTools.setActive(route === "topic");
       const shouldHostSplit = this.settings.enabled && this.settings.tabsEnabled && (isSplitRoute(location.href) || this.tabStore.getTabs().length > 0);
       if (shouldHostSplit) {
         this.clearTopicTrackSchedule();
@@ -5064,7 +5183,9 @@ ${BASE64_TOOL_STYLES}
         minimalHideCategoryBadges: minimalModeEnabled && this.settings.minimalHideCategoryBadges,
         minimalHideTags: minimalModeEnabled && this.settings.minimalHideTags,
         lowEndOptimizationEnabled: this.settings.enabled && this.settings.lowEndOptimizationEnabled,
-        base64Enabled: this.settings.enabled && this.settings.base64Enabled
+        base64Enabled: this.settings.enabled && this.settings.base64Enabled,
+        autoBase64Enabled: this.settings.enabled && this.settings.autoBase64Enabled,
+        externalLinksEnabled: this.settings.enabled && this.settings.externalLinksEnabled
       };
     }
     applySettings(patch) {
@@ -5337,12 +5458,7 @@ ${BASE64_TOOL_STYLES}
     }
     openTabInBrowser(tabId) {
       const tab = this.tabStore.get(tabId);
-      if (!tab) return;
-      const anchor = document.createElement("a");
-      anchor.href = tab.url;
-      anchor.target = "_blank";
-      anchor.rel = "noopener noreferrer";
-      anchor.click();
+      if (tab) openInNewTab(document, tab.url);
     }
     reloadTab(tabId) {
       const secondary = this.tabStore.getSession().secondaryTabIds.includes(tabId);
@@ -5354,20 +5470,7 @@ ${BASE64_TOOL_STYLES}
     }
     async copyTabLink(tabId) {
       const tab = this.tabStore.get(tabId);
-      if (!tab) return;
-      try {
-        await navigator.clipboard.writeText(tab.url);
-        return;
-      } catch {
-        const textarea = document.createElement("textarea");
-        textarea.value = tab.url;
-        textarea.style.position = "fixed";
-        textarea.style.opacity = "0";
-        document.body.append(textarea);
-        textarea.select();
-        document.execCommand("copy");
-        textarea.remove();
-      }
+      if (tab) await copyText(document, tab.url);
     }
     bookmarkTab(tabId) {
       const secondary = this.tabStore.getSession().secondaryTabIds.includes(tabId);
@@ -5648,11 +5751,13 @@ ${BASE64_TOOL_STYLES}
   var DOUBLE_CLICK_DELAY_MS = 300;
   function bootFrameBridge(options = {}) {
     const frameName = window.name;
-    if (frameName.startsWith("ldu-list:")) {
-      bootListBridge(frameName.slice("ldu-list:".length), options);
+    const isListFrame = frameName.startsWith("ldu-list:");
+    if (!isListFrame && !frameName.startsWith("ldu-topic:")) return;
+    const initialConfig = options.initialPageToolsConfig ?? readFramePageToolsConfig(window.frameElement);
+    if (isListFrame) {
+      bootListBridge(frameName.slice("ldu-list:".length), options, initialConfig);
       return;
     }
-    if (!frameName.startsWith("ldu-topic:")) return;
     const tabId = frameName.slice("ldu-topic:".length);
     document.documentElement.dataset.lduEmbeddedTopic = "true";
     ensureEmbeddedStyles(document);
@@ -5660,7 +5765,7 @@ ${BASE64_TOOL_STYLES}
       isEmbedded: true,
       ...options.loadOwnerView ? { loadOwnerView: options.loadOwnerView } : {}
     });
-    if (options.initialPageToolsConfig) pageTools.setConfig(options.initialPageToolsConfig);
+    if (initialConfig) pageTools.setConfig(initialConfig);
     let timer = null;
     let pendingSendType = null;
     let lastUrl = "";
@@ -5880,15 +5985,7 @@ ${BASE64_TOOL_STYLES}
         return;
       }
       if (data?.type === "ldu:page-tools-config") {
-        pageTools.setConfig({
-          ownerOnlyEnabled: data.ownerOnlyEnabled === true,
-          minimalHidePosters: data.minimalHidePosters === true,
-          minimalHideNotices: data.minimalHideNotices === true,
-          minimalHideCategoryBadges: data.minimalHideCategoryBadges === true,
-          minimalHideTags: data.minimalHideTags === true,
-          lowEndOptimizationEnabled: data.lowEndOptimizationEnabled === true,
-          base64Enabled: data.base64Enabled !== false
-        });
+        pageTools.setConfig(normalizePageToolsConfig(data));
         return;
       }
       if (data?.type !== "ldu:preview-config") return;
@@ -5968,7 +6065,7 @@ ${BASE64_TOOL_STYLES}
     }, true);
     send("ldu:frame-ready");
   }
-  function bootListBridge(frameId, options) {
+  function bootListBridge(frameId, options, initialConfig) {
     document.documentElement.dataset.lduEmbeddedList = "true";
     ensureEmbeddedStyles(document);
     const pageTools = new PageToolsClient({
@@ -5976,7 +6073,7 @@ ${BASE64_TOOL_STYLES}
       allowOwnerView: false,
       ...options.loadOwnerView ? { loadOwnerView: options.loadOwnerView } : {}
     });
-    if (options.initialPageToolsConfig) pageTools.setConfig(options.initialPageToolsConfig);
+    if (initialConfig) pageTools.setConfig(initialConfig);
     let timer = null;
     let clickTimer = null;
     let visualReadySent = false;
@@ -6074,15 +6171,7 @@ ${BASE64_TOOL_STYLES}
       if (event.source !== window.parent || event.origin !== location.origin) return;
       const data = event.data;
       if (data?.type === "ldu:page-tools-config") {
-        pageTools.setConfig({
-          ownerOnlyEnabled: data.ownerOnlyEnabled === true,
-          minimalHidePosters: data.minimalHidePosters === true,
-          minimalHideNotices: data.minimalHideNotices === true,
-          minimalHideCategoryBadges: data.minimalHideCategoryBadges === true,
-          minimalHideTags: data.minimalHideTags === true,
-          lowEndOptimizationEnabled: data.lowEndOptimizationEnabled === true,
-          base64Enabled: data.base64Enabled !== false
-        });
+        pageTools.setConfig(normalizePageToolsConfig(data));
         return;
       }
       if (data?.type !== "ldu:preview-config") return;
@@ -9345,9 +9434,68 @@ ${tab.url}`;
     };
   }
 
+  // src/core/base58.ts
+  var BASE58_ALPHABET = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
+  var DIGITS_PER_CHUNK = 8;
+  var CHUNK_RADIX = 58n ** BigInt(DIGITS_PER_CHUNK);
+  function encodeChunk(chunk) {
+    let digits = "";
+    do {
+      digits = BASE58_ALPHABET[chunk % 58] + digits;
+      chunk = Math.floor(chunk / 58);
+    } while (chunk > 0);
+    return digits;
+  }
+  function encodeBase58Utf8(value) {
+    const bytes = new TextEncoder().encode(value);
+    let leadingZeros = 0;
+    while (bytes[leadingZeros] === 0) leadingZeros += 1;
+    const prefix = "1".repeat(leadingZeros);
+    if (leadingZeros === bytes.length) return prefix;
+    const hex = Array.from(bytes.subarray(leadingZeros), (byte) => byte.toString(16).padStart(2, "0")).join("");
+    let number = BigInt(`0x${hex}`);
+    const chunks = [];
+    while (number >= CHUNK_RADIX) {
+      const chunk = Number(number % CHUNK_RADIX);
+      chunks.push(encodeChunk(chunk).padStart(DIGITS_PER_CHUNK, "1"));
+      number /= CHUNK_RADIX;
+    }
+    chunks.push(encodeChunk(Number(number)));
+    return prefix + chunks.reverse().join("");
+  }
+  function decodeBase58Utf8(value) {
+    const digits = value.replace(/\s+/g, "");
+    let leadingZeros = 0;
+    while (digits[leadingZeros] === "1") leadingZeros += 1;
+    let number = 0n;
+    for (let offset = leadingZeros; offset < digits.length; offset += DIGITS_PER_CHUNK) {
+      const group = digits.slice(offset, offset + DIGITS_PER_CHUNK);
+      let chunk = 0;
+      for (const character of group) {
+        const digit = BASE58_ALPHABET.indexOf(character);
+        if (digit < 0) throw new Error("\u65E0\u6548\u7684 Base58 \u5185\u5BB9");
+        chunk = chunk * 58 + digit;
+      }
+      number = number * (group.length === DIGITS_PER_CHUNK ? CHUNK_RADIX : 58n ** BigInt(group.length)) + BigInt(chunk);
+    }
+    let hex = number === 0n ? "" : number.toString(16);
+    if (hex.length % 2 !== 0) hex = `0${hex}`;
+    const bytes = new Uint8Array(leadingZeros + hex.length / 2);
+    for (let index = leadingZeros; index < bytes.length; index += 1) {
+      const offset = (index - leadingZeros) * 2;
+      bytes[index] = Number.parseInt(hex.slice(offset, offset + 2), 16);
+    }
+    try {
+      return new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes);
+    } catch {
+      throw new Error("\u65E0\u6548\u7684 Base58 \u5185\u5BB9");
+    }
+  }
+
   // src/ui/base64-tool.ts
   var TOOLBAR_SELECTOR = '[data-identifier="post-text-selection-toolbar"]';
   var TRIGGER_SELECTOR = ".ldu-base64-trigger";
+  var TOOL_NAME = "Base\u89E3\u5BC6";
   function encodeBase64Utf8(value) {
     const bytes = new TextEncoder().encode(value);
     let binary = "";
@@ -9372,6 +9520,10 @@ ${tab.url}`;
       throw new Error("\u65E0\u6548\u7684 Base64 \u5185\u5BB9");
     }
   }
+  var CODECS = {
+    base64: { encode: encodeBase64Utf8, decode: decodeBase64Utf8 },
+    base58: { encode: encodeBase58Utf8, decode: decodeBase58Utf8 }
+  };
   var Base64ToolController = class {
     win;
     doc;
@@ -9382,7 +9534,8 @@ ${tab.url}`;
     active = true;
     selectionText = "";
     dialog = null;
-    mode = "encode";
+    base = "base64";
+    mode = "decode";
     drag = null;
     constructor(options = {}) {
       this.win = options.window ?? window;
@@ -9461,10 +9614,10 @@ ${tab.url}`;
       const trigger = this.doc.createElement("button");
       trigger.type = "button";
       trigger.className = "btn btn-icon-text btn-flat ldu-base64-trigger";
-      trigger.title = "Base64\u5DE5\u5177";
-      trigger.setAttribute("aria-label", "Base64\u5DE5\u5177");
+      trigger.title = TOOL_NAME;
+      trigger.setAttribute("aria-label", TOOL_NAME);
       trigger.setAttribute("aria-controls", "ldu-base64-dialog");
-      trigger.innerHTML = `${iconSvg("code", 16)}<span class="d-button-label">Base64\u5DE5\u5177</span>`;
+      trigger.innerHTML = `${iconSvg("code", 16)}<span class="d-button-label">${TOOL_NAME}</span>`;
       trigger.addEventListener("pointerdown", this.captureSelection, true);
       trigger.addEventListener("click", (event) => {
         event.preventDefault();
@@ -9479,7 +9632,8 @@ ${tab.url}`;
       const dialog = this.dialog ?? this.createDialog();
       const input = dialog.querySelector(".ldu-base64-input");
       if (this.selectionText) input.value = this.selectionText;
-      this.setMode(this.mode);
+      if (dialog.hidden) this.mode = "decode";
+      this.updateOptions();
       dialog.hidden = false;
       if (!this.dialogPositioned(dialog)) this.positionDialog(dialog, toolbar);
       input.focus({ preventScroll: true });
@@ -9490,23 +9644,29 @@ ${tab.url}`;
       dialog.className = "ldu-base64-dialog";
       dialog.hidden = true;
       dialog.setAttribute("role", "dialog");
-      dialog.setAttribute("aria-label", "Base64\u5DE5\u5177");
+      dialog.setAttribute("aria-label", TOOL_NAME);
       dialog.innerHTML = `
       <header class="ldu-base64-header">
         <div class="ldu-base64-drag-handle" title="\u62D6\u52A8\u7A97\u53E3" tabindex="0">
-          <span class="ldu-base64-title">Base64\u5DE5\u5177</span>
+          <span class="ldu-base64-title">${TOOL_NAME}</span>
           <span class="ldu-base64-subtitle">UTF-8</span>
         </div>
-        <button type="button" class="ldu-base64-close" title="\u5173\u95ED" aria-label="\u5173\u95ED Base64 \u5DE5\u5177">${iconSvg("close", 16)}</button>
+        <button type="button" class="ldu-base64-close" title="\u5173\u95ED" aria-label="\u5173\u95ED${TOOL_NAME}">${iconSvg("close", 16)}</button>
       </header>
       <div class="ldu-base64-body">
         <label class="ldu-base64-field">
           <span>\u8F93\u5165</span>
-          <textarea class="ldu-base64-input" rows="5" spellcheck="false" placeholder="\u8F93\u5165\u6587\u672C\u6216 Base64 \u5185\u5BB9"></textarea>
+          <textarea class="ldu-base64-input" rows="5" spellcheck="false" placeholder="\u8F93\u5165\u8981\u5904\u7406\u7684\u5185\u5BB9"></textarea>
         </label>
-        <div class="ldu-base64-mode" role="group" aria-label="Base64\u64CD\u4F5C">
-          <button type="button" class="ldu-base64-mode-button is-active" data-mode="encode" aria-pressed="true">\u7F16\u7801</button>
-          <button type="button" class="ldu-base64-mode-button" data-mode="decode" aria-pressed="false">\u89E3\u7801</button>
+        <div class="ldu-base64-options">
+          <div class="ldu-base64-mode" role="group" aria-label="\u7F16\u7801\u683C\u5F0F">
+            <button type="button" class="ldu-base64-mode-button" data-base="base64">Base64</button>
+            <button type="button" class="ldu-base64-mode-button" data-base="base58">Base58</button>
+          </div>
+          <div class="ldu-base64-mode" role="group" aria-label="\u8F6C\u6362\u65B9\u5411">
+            <button type="button" class="ldu-base64-mode-button" data-mode="decode">\u89E3\u5BC6</button>
+            <button type="button" class="ldu-base64-mode-button" data-mode="encode">\u52A0\u5BC6</button>
+          </div>
         </div>
         <label class="ldu-base64-field">
           <span>\u7ED3\u679C</span>
@@ -9525,14 +9685,22 @@ ${tab.url}`;
       dialog.querySelector(".ldu-base64-clear")?.addEventListener("click", () => {
         const input = dialog.querySelector(".ldu-base64-input");
         input.value = "";
-        this.renderResult("");
-        this.setStatus("");
+        this.renderResult();
         input.focus({ preventScroll: true });
       });
       dialog.querySelector(".ldu-base64-copy")?.addEventListener("click", () => void this.copyResult());
       dialog.querySelector(".ldu-base64-input")?.addEventListener("input", () => this.renderResult());
       dialog.querySelectorAll("[data-mode]").forEach((button) => {
-        button.addEventListener("click", () => this.setMode(button.dataset.mode === "decode" ? "decode" : "encode"));
+        button.addEventListener("click", () => {
+          this.mode = button.dataset.mode === "encode" ? "encode" : "decode";
+          this.updateOptions();
+        });
+      });
+      dialog.querySelectorAll("[data-base]").forEach((button) => {
+        button.addEventListener("click", () => {
+          this.base = button.dataset.base === "base58" ? "base58" : "base64";
+          this.updateOptions();
+        });
       });
       dialog.querySelector(".ldu-base64-drag-handle")?.addEventListener("pointerdown", this.startDrag);
       dialog.querySelector(".ldu-base64-drag-handle")?.addEventListener("pointermove", this.moveDrag);
@@ -9540,21 +9708,19 @@ ${tab.url}`;
       dialog.querySelector(".ldu-base64-drag-handle")?.addEventListener("pointercancel", this.endDrag);
       return dialog;
     }
-    setMode(mode) {
-      this.mode = mode;
-      this.dialog?.querySelectorAll("[data-mode]").forEach((button) => {
-        const selected = button.dataset.mode === mode;
+    updateOptions() {
+      this.dialog?.querySelectorAll("[data-mode], [data-base]").forEach((button) => {
+        const selected = button.dataset.mode === this.mode || button.dataset.base === this.base;
         button.classList.toggle("is-active", selected);
         button.setAttribute("aria-pressed", String(selected));
       });
       this.renderResult();
     }
-    renderResult(fallbackInput) {
+    renderResult() {
       if (!this.dialog) return;
       const input = this.dialog.querySelector(".ldu-base64-input");
-      const value = fallbackInput ?? input.value;
       try {
-        const output = this.mode === "encode" ? encodeBase64Utf8(value) : decodeBase64Utf8(value);
+        const output = CODECS[this.base][this.mode](input.value);
         this.dialog.querySelector(".ldu-base64-output").value = output;
         this.dialog.dataset.state = "ready";
         this.setStatus("");
@@ -9571,16 +9737,8 @@ ${tab.url}`;
       if (!this.dialog) return;
       const output = this.dialog.querySelector(".ldu-base64-output");
       if (!output.value) return;
-      try {
-        const writeText = this.win.navigator.clipboard?.writeText;
-        if (!writeText) throw new Error("Clipboard API unavailable");
-        await writeText.call(this.win.navigator.clipboard, output.value);
-      } catch {
-        output.focus({ preventScroll: true });
-        output.select();
-        this.doc.execCommand?.("copy");
-      }
-      this.setStatus("\u5DF2\u590D\u5236");
+      const copied = await copyText(this.doc, output.value, output);
+      this.setStatus(copied ? "\u5DF2\u590D\u5236" : "\u590D\u5236\u5931\u8D25");
     }
     closeDialog() {
       if (this.dialog) this.dialog.hidden = true;
@@ -9636,10 +9794,306 @@ ${tab.url}`;
     return Math.min(Math.max(value, min), Math.max(min, max));
   }
 
+  // src/discourse/inline-base64.ts
+  var INLINE_BASE64_SELECTOR = ".ldu-inline-base64[data-ldu-base64-original]";
+  var SKIP_TEXT_SELECTOR = `a, button, select, textarea, script, style, svg, [contenteditable], ${INLINE_BASE64_SELECTOR}`;
+  var BASE64_TOKEN = /[A-Za-z0-9+/_-]+=*/g;
+  var MAX_ENCODED_LENGTH = 32768;
+  var NON_PRINTING = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f]/;
+  function decodeCandidate(token) {
+    if (token.length < 4 || token.length > MAX_ENCODED_LENGTH || token.length % 4 === 1) return null;
+    const padded = token.endsWith("=");
+    if (!padded && (token.length < 6 || !/[0-9+/_-]|[a-z][A-Z]/.test(token))) return null;
+    try {
+      const decoded = decodeBase64Utf8(token);
+      if (!decoded.trim() || NON_PRINTING.test(decoded)) return null;
+      const canonical = encodeBase64Utf8(decoded);
+      const normalized = token.replaceAll("-", "+").replaceAll("_", "/");
+      return normalized === (padded ? canonical : canonical.replace(/=+$/, "")) ? decoded : null;
+    } catch {
+      return null;
+    }
+  }
+  function isPartOfAddress(source, start, end) {
+    const left = source.slice(Math.max(0, start - 2), start);
+    const right = source.slice(end, end + 2);
+    return /[=@%]$|[\w-]\.$/.test(left) || /^[@%]|^\.[\w-]/.test(right);
+  }
+  function findWrappedBase64(source) {
+    if (!source.includes("\n") || source.length > MAX_ENCODED_LENGTH) return null;
+    const lines = source.split(/\r?\n/);
+    const width = lines[0]?.length;
+    if (width !== 64 && width !== 76) return null;
+    const last = lines.at(-1);
+    if (last.length > width || !/^[A-Za-z0-9+/_-]+={0,2}$/.test(last)) return null;
+    if (!lines.slice(0, -1).every((line) => line.length === width && /^[A-Za-z0-9+/_-]+$/.test(line))) return null;
+    return decodeCandidate(lines.join(""));
+  }
+  var InlineBase64 = class {
+    constructor(doc) {
+      this.doc = doc;
+    }
+    scannedText = /* @__PURE__ */ new WeakSet();
+    canScan(root) {
+      if (root instanceof Text && (root.length < 4 || this.scannedText.has(root))) return false;
+      const container = root instanceof Text ? root.parentElement : root;
+      return Boolean(container && !container.closest(SKIP_TEXT_SELECTOR));
+    }
+    scan(root) {
+      if (!this.canScan(root)) return;
+      if (root instanceof Text) {
+        this.scanText(root);
+        return;
+      }
+      const walker = this.doc.createTreeWalker(root, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, (node) => {
+        if (node instanceof Text) return NodeFilter.FILTER_ACCEPT;
+        return node.matches(SKIP_TEXT_SELECTOR) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_SKIP;
+      });
+      let text = walker.nextNode();
+      while (text) {
+        const next = walker.nextNode();
+        this.scanText(text);
+        text = next;
+      }
+    }
+    restore() {
+      for (const decoded of this.doc.querySelectorAll(INLINE_BASE64_SELECTOR)) {
+        decoded.replaceWith(decoded.dataset.lduBase64Original);
+      }
+    }
+    restoreOne(decoded) {
+      const original = decoded.dataset.lduBase64Original;
+      if (original !== void 0) decoded.replaceWith(this.createScannedText(original));
+    }
+    scanText(text) {
+      if (text.length < 4 || this.scannedText.has(text)) return;
+      this.scannedText.add(text);
+      const source = text.data;
+      const trimmed = source.trim();
+      const wrapped = findWrappedBase64(trimmed);
+      if (wrapped !== null) {
+        const start = source.indexOf(trimmed);
+        const fragment2 = this.doc.createDocumentFragment();
+        this.appendCheckedText(fragment2, source.slice(0, start));
+        fragment2.append(this.makePlaintext(trimmed, wrapped));
+        this.appendCheckedText(fragment2, source.slice(start + trimmed.length));
+        text.replaceWith(fragment2);
+        return;
+      }
+      let fragment = null;
+      let offset = 0;
+      for (const match of source.matchAll(BASE64_TOKEN)) {
+        const token = match[0];
+        const start = match.index;
+        const end = start + token.length;
+        if (token.length < 4 || isPartOfAddress(source, start, end)) continue;
+        const decoded = decodeCandidate(token);
+        if (decoded === null) continue;
+        fragment ??= this.doc.createDocumentFragment();
+        this.appendCheckedText(fragment, source.slice(offset, start));
+        fragment.append(this.makePlaintext(token, decoded));
+        offset = end;
+      }
+      if (fragment) {
+        this.appendCheckedText(fragment, source.slice(offset));
+        text.replaceWith(fragment);
+      }
+    }
+    appendCheckedText(fragment, value) {
+      if (value) fragment.append(this.createScannedText(value));
+    }
+    createScannedText(value) {
+      const text = this.doc.createTextNode(value);
+      this.scannedText.add(text);
+      return text;
+    }
+    makePlaintext(original, decoded) {
+      const plain = this.doc.createElement("span");
+      plain.className = "ldu-inline-base64";
+      plain.dataset.lduBase64Original = original;
+      plain.tabIndex = 0;
+      plain.setAttribute("role", "button");
+      plain.title = "\u5DE6\u952E\u590D\u5236\u660E\u6587\uFF0C\u53F3\u952E\u6062\u590D\u539F\u6587";
+      plain.textContent = decoded;
+      return plain;
+    }
+  };
+
+  // src/discourse/topic-content-tools.ts
+  var POST_CONTENT_SELECTOR = ".topic-post .cooked";
+  var EXTERNAL_LINK_SELECTOR = "a.normal-external-link-icon[href]";
+  var EXTERNAL_RIGHT_BUTTON_EVENTS = ["pointerdown", "mousedown", "pointerup", "mouseup", "auxclick"];
+  var TopicContentTools = class {
+    constructor(win, doc) {
+      this.win = win;
+      this.doc = doc;
+      this.inlineBase64 = new InlineBase64(doc);
+    }
+    active = false;
+    autoBase64Enabled = false;
+    externalLinksEnabled = false;
+    inlineBase64;
+    pendingRoots = /* @__PURE__ */ new Set();
+    scanTimer = null;
+    scanAll = false;
+    copyStatus = null;
+    statusTimer = null;
+    setState(active, autoBase64Enabled, externalLinksEnabled) {
+      const wasDecoding = this.active && this.autoBase64Enabled;
+      const wasListening = this.active && (this.autoBase64Enabled || this.externalLinksEnabled);
+      const wasEnhancingLinks = this.active && this.externalLinksEnabled;
+      const restore = this.autoBase64Enabled && !autoBase64Enabled;
+      this.active = active;
+      this.autoBase64Enabled = autoBase64Enabled;
+      this.externalLinksEnabled = externalLinksEnabled;
+      const decoding = active && autoBase64Enabled;
+      const listening = active && (autoBase64Enabled || externalLinksEnabled);
+      const enhanceLinks = active && externalLinksEnabled;
+      if (listening !== wasListening) {
+        if (listening) {
+          this.win.addEventListener("click", this.handleClick, true);
+          this.win.addEventListener("contextmenu", this.handleRightClick, true);
+        } else {
+          this.win.removeEventListener("click", this.handleClick, true);
+          this.win.removeEventListener("contextmenu", this.handleRightClick, true);
+          this.clearCopyStatus();
+        }
+      }
+      if (enhanceLinks !== wasEnhancingLinks) {
+        for (const type of EXTERNAL_RIGHT_BUTTON_EVENTS) {
+          if (enhanceLinks) this.win.addEventListener(type, this.handleRightClick, true);
+          else this.win.removeEventListener(type, this.handleRightClick, true);
+        }
+      }
+      if (decoding !== wasDecoding) {
+        if (decoding) {
+          this.win.addEventListener("keydown", this.handleKey, true);
+          this.scanAll = true;
+          this.scheduleScan();
+        } else {
+          this.win.removeEventListener("keydown", this.handleKey, true);
+          if (this.scanTimer !== null) this.win.clearTimeout(this.scanTimer);
+          this.scanTimer = null;
+          this.pendingRoots.clear();
+          this.scanAll = false;
+        }
+      }
+      if (restore) this.inlineBase64.restore();
+    }
+    handleMutations(records) {
+      if (!this.active || !this.autoBase64Enabled || this.scanAll) return;
+      for (const record of records) {
+        for (const node of record.addedNodes) {
+          if (!node.isConnected) continue;
+          if (node instanceof Text) {
+            if (this.inlineBase64.canScan(node) && node.parentElement?.closest(POST_CONTENT_SELECTOR)) this.pendingRoots.add(node);
+          } else if (node instanceof Element) {
+            if (node.closest(POST_CONTENT_SELECTOR)) {
+              if (this.inlineBase64.canScan(node)) this.pendingRoots.add(node);
+            } else {
+              for (const post of node.querySelectorAll(POST_CONTENT_SELECTOR)) this.pendingRoots.add(post);
+            }
+          }
+        }
+      }
+      if (this.pendingRoots.size) this.scheduleScan();
+    }
+    scheduleScan() {
+      if (this.scanTimer !== null) return;
+      this.scanTimer = this.win.setTimeout(() => {
+        this.scanTimer = null;
+        if (this.scanAll) {
+          this.scanAll = false;
+          for (const post of this.doc.querySelectorAll(POST_CONTENT_SELECTOR)) this.inlineBase64.scan(post);
+        } else {
+          for (const root of this.pendingRoots) {
+            const element = root instanceof Text ? root.parentElement : root;
+            if (root.isConnected && element?.closest(POST_CONTENT_SELECTOR)) this.inlineBase64.scan(root);
+          }
+        }
+        this.pendingRoots.clear();
+      }, 0);
+    }
+    externalLink(target) {
+      const link = target.closest(EXTERNAL_LINK_SELECTOR);
+      if (!link?.closest(POST_CONTENT_SELECTOR)) return null;
+      if (link.protocol !== "http:" && link.protocol !== "https:" || link.hostname === this.win.location.hostname) return null;
+      return link.href;
+    }
+    handleClick = (event) => {
+      if (event.button !== 0 || event.defaultPrevented || !(event.target instanceof Element)) return;
+      const plain = this.autoBase64Enabled ? event.target.closest(INLINE_BASE64_SELECTOR) : null;
+      if (plain) {
+        const selection = this.doc.getSelection();
+        if (!selection || selection.isCollapsed || !selection.containsNode(plain, true)) this.copy(event, plain.textContent ?? "");
+        return;
+      }
+      if (!this.externalLinksEnabled) return;
+      const url = this.externalLink(event.target);
+      if (!url) return;
+      event.stopImmediatePropagation();
+      if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      openInNewTab(this.doc, url);
+    };
+    handleRightClick = (event) => {
+      if (event.button !== 2 || !(event.target instanceof Element)) return;
+      const isContextMenu = event.type === "contextmenu";
+      if (isContextMenu && this.autoBase64Enabled) {
+        const decoded = event.target.closest(INLINE_BASE64_SELECTOR);
+        if (decoded) {
+          event.preventDefault();
+          event.stopImmediatePropagation();
+          this.inlineBase64.restoreOne(decoded);
+          return;
+        }
+      }
+      if (!this.externalLinksEnabled) return;
+      const url = this.externalLink(event.target);
+      if (!url) return;
+      if (isContextMenu) {
+        this.copy(event, url);
+        return;
+      }
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    };
+    handleKey = (event) => {
+      if (event.key !== "Enter" && event.key !== " " || event.repeat || !(event.target instanceof Element)) return;
+      if (event.target.matches(INLINE_BASE64_SELECTOR)) this.copy(event, event.target.textContent ?? "");
+    };
+    copy(event, text) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      void copyText(this.doc, text).then((copied) => {
+        if (this.active) this.showCopyStatus(copied ? "\u5DF2\u590D\u5236" : "\u590D\u5236\u5931\u8D25");
+      });
+    }
+    showCopyStatus(text) {
+      if (!this.copyStatus) {
+        this.copyStatus = this.doc.createElement("div");
+        this.copyStatus.className = "ldu-post-copy-status";
+        this.copyStatus.setAttribute("role", "status");
+        this.doc.body.append(this.copyStatus);
+      }
+      this.copyStatus.textContent = text;
+      if (this.statusTimer !== null) this.win.clearTimeout(this.statusTimer);
+      this.statusTimer = this.win.setTimeout(() => this.clearCopyStatus(), 1200);
+    }
+    clearCopyStatus() {
+      if (this.statusTimer !== null) this.win.clearTimeout(this.statusTimer);
+      this.statusTimer = null;
+      this.copyStatus?.remove();
+      this.copyStatus = null;
+    }
+  };
+
   // src/discourse/topic-tools.ts
   var DEFAULT_CONFIG = {
     ownerOnlyEnabled: true,
-    base64Enabled: true
+    base64Enabled: true,
+    autoBase64Enabled: true,
+    externalLinksEnabled: true
   };
   var OWNER_STATE_KEY = "linuxdo-ultimate:owner-view:v2";
   var OWNER_STATE_PREFIX = "linuxdo-ultimate:owner-view:";
@@ -9695,6 +10149,7 @@ ${tab.url}`;
     isSplitHost;
     navigate;
     base64Tool;
+    contentTools;
     constructor(options = {}) {
       this.win = options.window ?? window;
       this.doc = options.document ?? document;
@@ -9702,13 +10157,16 @@ ${tab.url}`;
       this.isSplitHost = options.isSplitHost ?? (() => this.doc.body?.classList.contains("ldu-layout-active") === true);
       this.navigate = options.navigate ?? ((url) => this.win.location.assign(url));
       this.base64Tool = new Base64ToolController({ window: this.win, document: this.doc, observeMutations: false });
+      this.contentTools = new TopicContentTools(this.win, this.doc);
       if (options.base64Enabled !== void 0) this.config.base64Enabled = options.base64Enabled;
+      if (options.autoBase64Enabled !== void 0) this.config.autoBase64Enabled = options.autoBase64Enabled;
+      if (options.externalLinksEnabled !== void 0) this.config.externalLinksEnabled = options.externalLinksEnabled;
     }
     start() {
       if (this.started) return this;
       this.started = true;
       this.base64Tool.start();
-      this.base64Tool.setActive(this.active && this.config.base64Enabled);
+      this.syncToolActivity();
       this.syncObserver();
       this.queueApply();
       return this;
@@ -9716,6 +10174,7 @@ ${tab.url}`;
     stop(clearNativeFilter = false) {
       this.disconnectObserver();
       this.base64Tool.stop();
+      this.contentTools.setState(false, false, false);
       this.unbindDocumentClick();
       this.started = false;
       this.applyQueued = false;
@@ -9728,11 +10187,13 @@ ${tab.url}`;
       const previous = this.config.ownerOnlyEnabled;
       const next = { ...this.config, ...patch };
       const base64Changed = next.base64Enabled !== this.config.base64Enabled;
-      if (next.ownerOnlyEnabled === previous && !base64Changed) return;
+      const autoBase64Changed = next.autoBase64Enabled !== this.config.autoBase64Enabled;
+      const linksChanged = next.externalLinksEnabled !== this.config.externalLinksEnabled;
+      if (next.ownerOnlyEnabled === previous && !base64Changed && !autoBase64Changed && !linksChanged) return;
       this.config = next;
-      this.base64Tool.setActive(this.active && next.base64Enabled);
-      if (next.ownerOnlyEnabled === previous) return;
+      this.syncToolActivity();
       this.syncObserver();
+      if (next.ownerOnlyEnabled === previous) return;
       if (!next.ownerOnlyEnabled) {
         this.doc.getElementById("ldu-owner-toggle")?.remove();
         this.clearNativeOwnerFilter();
@@ -9743,9 +10204,14 @@ ${tab.url}`;
     setActive(active) {
       if (this.active === active) return;
       this.active = active;
-      this.base64Tool.setActive(active && this.config.base64Enabled);
+      this.syncToolActivity();
       this.syncObserver();
       if (active) this.queueApply();
+    }
+    syncToolActivity() {
+      const active = this.started && this.active;
+      this.base64Tool.setActive(active && this.config.base64Enabled);
+      this.contentTools.setState(active, this.config.autoBase64Enabled, this.config.externalLinksEnabled);
     }
     queueApply() {
       if (this.applyQueued) return;
@@ -9793,13 +10259,13 @@ ${tab.url}`;
       this.updateCurrentButton(nativeFilterActive);
     }
     syncObserver() {
-      const shouldObserve = this.started && this.active && this.config.ownerOnlyEnabled;
-      if (!shouldObserve) {
+      const active = this.started && this.active;
+      if (active && this.config.ownerOnlyEnabled) this.bindDocumentClick();
+      else this.unbindDocumentClick();
+      if (!active || !this.config.ownerOnlyEnabled && !this.config.base64Enabled && !this.config.autoBase64Enabled) {
         this.disconnectObserver();
-        this.unbindDocumentClick();
         return;
       }
-      this.bindDocumentClick();
       if (this.observer) return;
       const Observer = this.win.MutationObserver;
       const target = this.doc.body ?? this.doc.documentElement;
@@ -9847,7 +10313,9 @@ ${tab.url}`;
       this.navigate(url.href);
     };
     handleMutations(records) {
+      this.contentTools.handleMutations(records);
       this.base64Tool.refresh();
+      if (!this.config.ownerOnlyEnabled) return;
       if (this.getTopicId() !== this.lastOwnerTopicId) {
         this.queueApply();
         return;
@@ -10096,6 +10564,11 @@ ${tab.url}`;
   function installTopicTools(options = {}) {
     const win = options.window ?? window;
     if (win.__LDU_TOPIC_TOOLS__) {
+      win.__LDU_TOPIC_TOOLS__.setConfig({
+        ...options.base64Enabled !== void 0 ? { base64Enabled: options.base64Enabled } : {},
+        ...options.autoBase64Enabled !== void 0 ? { autoBase64Enabled: options.autoBase64Enabled } : {},
+        ...options.externalLinksEnabled !== void 0 ? { externalLinksEnabled: options.externalLinksEnabled } : {}
+      });
       win.__LDU_TOPIC_TOOLS__.start();
       return win.__LDU_TOPIC_TOOLS__;
     }

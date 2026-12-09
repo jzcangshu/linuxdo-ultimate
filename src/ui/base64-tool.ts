@@ -1,7 +1,10 @@
+import { decodeBase58Utf8, encodeBase58Utf8 } from "../core/base58";
 import { iconSvg } from "./icons";
+import { copyText } from "./browser-actions";
 
 const TOOLBAR_SELECTOR = '[data-identifier="post-text-selection-toolbar"]';
 const TRIGGER_SELECTOR = ".ldu-base64-trigger";
+const TOOL_NAME = "Base解密";
 
 export interface Base64ToolOptions {
   window?: Window;
@@ -35,6 +38,11 @@ export function decodeBase64Utf8(value: string): string {
   }
 }
 
+const CODECS = {
+  base64: { encode: encodeBase64Utf8, decode: decodeBase64Utf8 },
+  base58: { encode: encodeBase58Utf8, decode: decodeBase58Utf8 },
+};
+
 interface DragState {
   pointerId: number;
   startX: number;
@@ -55,7 +63,8 @@ export class Base64ToolController {
   private active = true;
   private selectionText = "";
   private dialog: HTMLElement | null = null;
-  private mode: "encode" | "decode" = "encode";
+  private base: keyof typeof CODECS = "base64";
+  private mode: "encode" | "decode" = "decode";
   private drag: DragState | null = null;
 
   constructor(options: Base64ToolOptions = {}) {
@@ -143,10 +152,10 @@ export class Base64ToolController {
     const trigger = this.doc.createElement("button");
     trigger.type = "button";
     trigger.className = "btn btn-icon-text btn-flat ldu-base64-trigger";
-    trigger.title = "Base64工具";
-    trigger.setAttribute("aria-label", "Base64工具");
+    trigger.title = TOOL_NAME;
+    trigger.setAttribute("aria-label", TOOL_NAME);
     trigger.setAttribute("aria-controls", "ldu-base64-dialog");
-    trigger.innerHTML = `${iconSvg("code", 16)}<span class="d-button-label">Base64工具</span>`;
+    trigger.innerHTML = `${iconSvg("code", 16)}<span class="d-button-label">${TOOL_NAME}</span>`;
     trigger.addEventListener("pointerdown", this.captureSelection, true);
     trigger.addEventListener("click", (event) => {
       event.preventDefault();
@@ -162,7 +171,8 @@ export class Base64ToolController {
     const dialog = this.dialog ?? this.createDialog();
     const input = dialog.querySelector<HTMLTextAreaElement>(".ldu-base64-input")!;
     if (this.selectionText) input.value = this.selectionText;
-    this.setMode(this.mode);
+    if (dialog.hidden) this.mode = "decode";
+    this.updateOptions();
     dialog.hidden = false;
     if (!this.dialogPositioned(dialog)) this.positionDialog(dialog, toolbar);
     input.focus({ preventScroll: true });
@@ -174,23 +184,29 @@ export class Base64ToolController {
     dialog.className = "ldu-base64-dialog";
     dialog.hidden = true;
     dialog.setAttribute("role", "dialog");
-    dialog.setAttribute("aria-label", "Base64工具");
+    dialog.setAttribute("aria-label", TOOL_NAME);
     dialog.innerHTML = `
       <header class="ldu-base64-header">
         <div class="ldu-base64-drag-handle" title="拖动窗口" tabindex="0">
-          <span class="ldu-base64-title">Base64工具</span>
+          <span class="ldu-base64-title">${TOOL_NAME}</span>
           <span class="ldu-base64-subtitle">UTF-8</span>
         </div>
-        <button type="button" class="ldu-base64-close" title="关闭" aria-label="关闭 Base64 工具">${iconSvg("close", 16)}</button>
+        <button type="button" class="ldu-base64-close" title="关闭" aria-label="关闭${TOOL_NAME}">${iconSvg("close", 16)}</button>
       </header>
       <div class="ldu-base64-body">
         <label class="ldu-base64-field">
           <span>输入</span>
-          <textarea class="ldu-base64-input" rows="5" spellcheck="false" placeholder="输入文本或 Base64 内容"></textarea>
+          <textarea class="ldu-base64-input" rows="5" spellcheck="false" placeholder="输入要处理的内容"></textarea>
         </label>
-        <div class="ldu-base64-mode" role="group" aria-label="Base64操作">
-          <button type="button" class="ldu-base64-mode-button is-active" data-mode="encode" aria-pressed="true">编码</button>
-          <button type="button" class="ldu-base64-mode-button" data-mode="decode" aria-pressed="false">解码</button>
+        <div class="ldu-base64-options">
+          <div class="ldu-base64-mode" role="group" aria-label="编码格式">
+            <button type="button" class="ldu-base64-mode-button" data-base="base64">Base64</button>
+            <button type="button" class="ldu-base64-mode-button" data-base="base58">Base58</button>
+          </div>
+          <div class="ldu-base64-mode" role="group" aria-label="转换方向">
+            <button type="button" class="ldu-base64-mode-button" data-mode="decode">解密</button>
+            <button type="button" class="ldu-base64-mode-button" data-mode="encode">加密</button>
+          </div>
         </div>
         <label class="ldu-base64-field">
           <span>结果</span>
@@ -210,14 +226,22 @@ export class Base64ToolController {
     dialog.querySelector<HTMLButtonElement>(".ldu-base64-clear")?.addEventListener("click", () => {
       const input = dialog.querySelector<HTMLTextAreaElement>(".ldu-base64-input")!;
       input.value = "";
-      this.renderResult("");
-      this.setStatus("");
+      this.renderResult();
       input.focus({ preventScroll: true });
     });
     dialog.querySelector<HTMLButtonElement>(".ldu-base64-copy")?.addEventListener("click", () => void this.copyResult());
     dialog.querySelector<HTMLTextAreaElement>(".ldu-base64-input")?.addEventListener("input", () => this.renderResult());
     dialog.querySelectorAll<HTMLButtonElement>("[data-mode]").forEach((button) => {
-      button.addEventListener("click", () => this.setMode(button.dataset.mode === "decode" ? "decode" : "encode"));
+      button.addEventListener("click", () => {
+        this.mode = button.dataset.mode === "encode" ? "encode" : "decode";
+        this.updateOptions();
+      });
+    });
+    dialog.querySelectorAll<HTMLButtonElement>("[data-base]").forEach((button) => {
+      button.addEventListener("click", () => {
+        this.base = button.dataset.base === "base58" ? "base58" : "base64";
+        this.updateOptions();
+      });
     });
     dialog.querySelector<HTMLElement>(".ldu-base64-drag-handle")?.addEventListener("pointerdown", this.startDrag);
     dialog.querySelector<HTMLElement>(".ldu-base64-drag-handle")?.addEventListener("pointermove", this.moveDrag);
@@ -226,22 +250,20 @@ export class Base64ToolController {
     return dialog;
   }
 
-  private setMode(mode: "encode" | "decode"): void {
-    this.mode = mode;
-    this.dialog?.querySelectorAll<HTMLButtonElement>("[data-mode]").forEach((button) => {
-      const selected = button.dataset.mode === mode;
+  private updateOptions(): void {
+    this.dialog?.querySelectorAll<HTMLButtonElement>("[data-mode], [data-base]").forEach((button) => {
+      const selected = button.dataset.mode === this.mode || button.dataset.base === this.base;
       button.classList.toggle("is-active", selected);
       button.setAttribute("aria-pressed", String(selected));
     });
     this.renderResult();
   }
 
-  private renderResult(fallbackInput?: string): void {
+  private renderResult(): void {
     if (!this.dialog) return;
     const input = this.dialog.querySelector<HTMLTextAreaElement>(".ldu-base64-input")!;
-    const value = fallbackInput ?? input.value;
     try {
-      const output = this.mode === "encode" ? encodeBase64Utf8(value) : decodeBase64Utf8(value);
+      const output = CODECS[this.base][this.mode](input.value);
       this.dialog.querySelector<HTMLTextAreaElement>(".ldu-base64-output")!.value = output;
       this.dialog.dataset.state = "ready";
       this.setStatus("");
@@ -260,16 +282,8 @@ export class Base64ToolController {
     if (!this.dialog) return;
     const output = this.dialog.querySelector<HTMLTextAreaElement>(".ldu-base64-output")!;
     if (!output.value) return;
-    try {
-      const writeText = this.win.navigator.clipboard?.writeText;
-      if (!writeText) throw new Error("Clipboard API unavailable");
-      await writeText.call(this.win.navigator.clipboard, output.value);
-    } catch {
-      output.focus({ preventScroll: true });
-      output.select();
-      this.doc.execCommand?.("copy");
-    }
-    this.setStatus("已复制");
+    const copied = await copyText(this.doc, output.value, output);
+    this.setStatus(copied ? "已复制" : "复制失败");
   }
 
   private closeDialog(): void {

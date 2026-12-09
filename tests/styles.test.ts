@@ -173,4 +173,13 @@ describe("split reading styles", () => {
       expect(styles).toMatch(/\.ldu-base64-drag-handle\s*\{[^}]+cursor:\s*move/s);
     }
   });
+
+  it("adds a link-colored underline while preserving the decoded text's inherited styles", () => {
+    for (const styles of [APP_STYLES, EMBEDDED_STYLES]) {
+      const rule = styles.match(/\.cooked \.ldu-inline-base64\s*\{([^}]+)\}/)?.[1];
+      expect(rule).toContain("text-decoration-line: underline");
+      expect(rule).toContain("text-decoration-color: var(--tertiary, #0088cc)");
+      expect(rule).not.toMatch(/^\s*(?:color|font(?:-[\w-]+)?|white-space|overflow-wrap):/m);
+    }
+  });
 });

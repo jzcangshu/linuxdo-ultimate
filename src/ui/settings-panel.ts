@@ -122,13 +122,6 @@ export class SettingsPanel {
           <section class="dc-group ldu-settings-group" aria-labelledby="ldu-settings-style-heading">
             <div class="dc-group-title ldu-settings-group-title" id="ldu-settings-style-heading">论坛美化</div>
             <div class="ldu-settings-parent-group">
-              <label class="dc-row ldu-settings-control">
-                <span class="dc-label-box">
-                  <span class="dc-item-title">一键 Base64</span>
-                  <span class="dc-item-desc">选中一段文本后，弹出 Base64 工具</span>
-                </span>
-                <span class="dc-switch"><input type="checkbox" data-setting="base64Enabled"><span class="dc-slider"></span></span>
-              </label>
               <label class="dc-row ldu-settings-control ldu-settings-parent-row">
                 <span class="dc-label-box">
                   <span class="dc-item-title">极简模式</span>
@@ -177,6 +170,27 @@ export class SettingsPanel {
                 </div>
               </div>
             </div>
+            <label class="dc-row ldu-settings-control">
+              <span class="dc-label-box">
+                <span class="dc-item-title">链接增强</span>
+                <span class="dc-item-desc">带箭头的站外链接左键直接打开，右键复制地址</span>
+              </span>
+              <span class="dc-switch"><input type="checkbox" data-setting="externalLinksEnabled"><span class="dc-slider"></span></span>
+            </label>
+            <label class="dc-row ldu-settings-control">
+              <span class="dc-label-box">
+                <span class="dc-item-title">无感 Base64 解密</span>
+                <span class="dc-item-desc">自动显示明文，左键复制，右键恢复原文</span>
+              </span>
+              <span class="dc-switch"><input type="checkbox" data-setting="autoBase64Enabled"><span class="dc-slider"></span></span>
+            </label>
+            <label class="dc-row ldu-settings-control">
+              <span class="dc-label-box">
+                <span class="dc-item-title">Base解密</span>
+                <span class="dc-item-desc">选中文字后打开工具，支持 Base64（64 进制编码）和 Base58（58 进制编码）</span>
+              </span>
+              <span class="dc-switch"><input type="checkbox" data-setting="base64Enabled"><span class="dc-slider"></span></span>
+            </label>
             <label class="dc-row ldu-settings-control">
               <span class="dc-label-box">
                 <span class="dc-item-title">在顶部显示 LDC 收入</span>
@@ -333,6 +347,8 @@ export class SettingsPanel {
     const minimalHideTags = this.panel.querySelector<HTMLInputElement>('[data-setting="minimalHideTags"]');
     const lowEndOptimization = this.panel.querySelector<HTMLInputElement>('[data-setting="lowEndOptimizationEnabled"]');
     const base64 = this.panel.querySelector<HTMLInputElement>('[data-setting="base64Enabled"]');
+    const autoBase64 = this.panel.querySelector<HTMLInputElement>('[data-setting="autoBase64Enabled"]');
+    const externalLinks = this.panel.querySelector<HTMLInputElement>('[data-setting="externalLinksEnabled"]');
     const preview = this.panel.querySelector<HTMLInputElement>('[data-setting="previewEnabled"]');
     const credit = this.panel.querySelector<HTMLInputElement>('[data-setting="creditEnabled"]');
     const live = this.panel.querySelector<HTMLInputElement>('[data-setting="maxLiveFrames"]');
@@ -349,6 +365,8 @@ export class SettingsPanel {
     if (minimalHideTags) minimalHideTags.checked = this.settings.minimalHideTags;
     if (lowEndOptimization) lowEndOptimization.checked = this.settings.lowEndOptimizationEnabled;
     if (base64) base64.checked = this.settings.base64Enabled;
+    if (autoBase64) autoBase64.checked = this.settings.autoBase64Enabled;
+    if (externalLinks) externalLinks.checked = this.settings.externalLinksEnabled;
     if (preview) preview.checked = this.settings.previewEnabled;
     if (credit) credit.checked = this.settings.creditEnabled;
     if (live) live.value = String(this.settings.maxLiveFrames);

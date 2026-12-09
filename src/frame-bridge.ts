@@ -1,6 +1,7 @@
 import { ensureEmbeddedStyles } from "./ui/styles";
 import { getTopicInfo, isSupportedTopicTarget } from "./discourse/routes";
 import { PageToolsClient, type OwnerViewLoader, type PageToolsConfig } from "./discourse/page-tools-client";
+import { normalizePageToolsConfig, readFramePageToolsConfig, type PageToolsConfigInput } from "./discourse/page-tools-config";
 
 const DOUBLE_CLICK_DELAY_MS = 300;
 
@@ -11,11 +12,13 @@ export interface FrameBridgeOptions {
 
 export function bootFrameBridge(options: FrameBridgeOptions = {}): void {
   const frameName = window.name;
-  if (frameName.startsWith("ldu-list:")) {
-    bootListBridge(frameName.slice("ldu-list:".length), options);
+  const isListFrame = frameName.startsWith("ldu-list:");
+  if (!isListFrame && !frameName.startsWith("ldu-topic:")) return;
+  const initialConfig = options.initialPageToolsConfig ?? readFramePageToolsConfig(window.frameElement);
+  if (isListFrame) {
+    bootListBridge(frameName.slice("ldu-list:".length), options, initialConfig);
     return;
   }
-  if (!frameName.startsWith("ldu-topic:")) return;
   const tabId = frameName.slice("ldu-topic:".length);
   document.documentElement.dataset.lduEmbeddedTopic = "true";
   ensureEmbeddedStyles(document);
@@ -23,7 +26,7 @@ export function bootFrameBridge(options: FrameBridgeOptions = {}): void {
     isEmbedded: true,
     ...(options.loadOwnerView ? { loadOwnerView: options.loadOwnerView } : {}),
   });
-  if (options.initialPageToolsConfig) pageTools.setConfig(options.initialPageToolsConfig);
+  if (initialConfig) pageTools.setConfig(initialConfig);
 
   let timer: number | null = null;
   let pendingSendType: "ldu:frame-state" | "ldu:frame-ready" | null = null;
@@ -177,20 +180,13 @@ export function bootFrameBridge(options: FrameBridgeOptions = {}): void {
 
   window.addEventListener("message", (event) => {
     if (event.source !== window.parent || event.origin !== location.origin) return;
-    const data = event.data as {
+    const data = event.data as (PageToolsConfigInput & {
       type?: string;
       enabled?: unknown;
       clickMode?: unknown;
       topicId?: unknown;
       active?: unknown;
-      ownerOnlyEnabled?: unknown;
-      minimalHidePosters?: unknown;
-      minimalHideNotices?: unknown;
-      minimalHideCategoryBadges?: unknown;
-      minimalHideTags?: unknown;
-      lowEndOptimizationEnabled?: unknown;
-      base64Enabled?: unknown;
-    } | null;
+    }) | null;
     if (data?.type === "ldu:frame-lifecycle") {
       setSoftFrozen(data.active !== true);
       return;
@@ -247,15 +243,7 @@ export function bootFrameBridge(options: FrameBridgeOptions = {}): void {
       return;
     }
     if (data?.type === "ldu:page-tools-config") {
-      pageTools.setConfig({
-        ownerOnlyEnabled: data.ownerOnlyEnabled === true,
-        minimalHidePosters: data.minimalHidePosters === true,
-        minimalHideNotices: data.minimalHideNotices === true,
-        minimalHideCategoryBadges: data.minimalHideCategoryBadges === true,
-        minimalHideTags: data.minimalHideTags === true,
-        lowEndOptimizationEnabled: data.lowEndOptimizationEnabled === true,
-        base64Enabled: data.base64Enabled !== false,
-      });
+      pageTools.setConfig(normalizePageToolsConfig(data));
       return;
     }
     if (data?.type !== "ldu:preview-config") return;
@@ -332,7 +320,7 @@ export function bootFrameBridge(options: FrameBridgeOptions = {}): void {
   send("ldu:frame-ready");
 }
 
-function bootListBridge(frameId: string, options: FrameBridgeOptions): void {
+function bootListBridge(frameId: string, options: FrameBridgeOptions, initialConfig: PageToolsConfig | null): void {
   document.documentElement.dataset.lduEmbeddedList = "true";
   ensureEmbeddedStyles(document);
   const pageTools = new PageToolsClient({
@@ -340,7 +328,7 @@ function bootListBridge(frameId: string, options: FrameBridgeOptions): void {
     allowOwnerView: false,
     ...(options.loadOwnerView ? { loadOwnerView: options.loadOwnerView } : {}),
   });
-  if (options.initialPageToolsConfig) pageTools.setConfig(options.initialPageToolsConfig);
+  if (initialConfig) pageTools.setConfig(initialConfig);
   let timer: number | null = null;
   let clickTimer: number | null = null;
   let visualReadySent = false;
@@ -429,28 +417,13 @@ function bootListBridge(frameId: string, options: FrameBridgeOptions): void {
   };
   window.addEventListener("message", (event) => {
     if (event.source !== window.parent || event.origin !== location.origin) return;
-    const data = event.data as {
+    const data = event.data as (PageToolsConfigInput & {
       type?: string;
       enabled?: unknown;
       clickMode?: unknown;
-      ownerOnlyEnabled?: unknown;
-      minimalHidePosters?: unknown;
-      minimalHideNotices?: unknown;
-      minimalHideCategoryBadges?: unknown;
-      minimalHideTags?: unknown;
-      lowEndOptimizationEnabled?: unknown;
-      base64Enabled?: unknown;
-    } | null;
+    }) | null;
     if (data?.type === "ldu:page-tools-config") {
-      pageTools.setConfig({
-        ownerOnlyEnabled: data.ownerOnlyEnabled === true,
-        minimalHidePosters: data.minimalHidePosters === true,
-        minimalHideNotices: data.minimalHideNotices === true,
-        minimalHideCategoryBadges: data.minimalHideCategoryBadges === true,
-        minimalHideTags: data.minimalHideTags === true,
-        lowEndOptimizationEnabled: data.lowEndOptimizationEnabled === true,
-        base64Enabled: data.base64Enabled !== false,
-      });
+      pageTools.setConfig(normalizePageToolsConfig(data));
       return;
     }
     if (data?.type !== "ldu:preview-config") return;

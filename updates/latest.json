@@ -1,9 +1,12 @@
 {
   "schemaVersion": 1,
-  "version": "0.6.20",
-  "publishedAt": "2026-10-25",
-  "releaseUrl": "https://github.com/jzcangshu/linuxdo-ultimate/releases/tag/v0.6.20",
+  "version": "0.8.0",
+  "publishedAt": "2026-12-10",
+  "releaseUrl": "https://github.com/jzcangshu/linuxdo-ultimate/releases/tag/v0.8.0",
   "changelog": [
-    "修复设置面板中更新日志卡片左侧被截断无法显示的问题：更新菜单改锚定到页脚右侧按钮组（贴合面板右缘），不再从「检查更新」按钮向左溢出面板边界。"
+    "「实用工具」新增「链接增强」和「无感 Base64 解密」两个独立开关。",
+    "带箭头的站外链接左键直接在新标签页打开，右键复制完整地址并拦截浏览器菜单。",
+    "自动解码的明文保留原有文字样式，只加蓝色下划线。左键复制，右键恢复编码原文。",
+    "划词工具改名为「Base解密」，支持 Base64（64 进制编码）和 Base58（58 进制编码），默认解密。"
   ]
 }

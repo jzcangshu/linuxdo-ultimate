@@ -164,15 +164,23 @@ describe("embedded topic preview bridge", () => {
 
   it("pauses the lazy owner runtime when a topic frame is soft-frozen", () => {
     Object.defineProperty(window, "name", { configurable: true, value: "ldu-topic:topic-1" });
-    const controller: OwnerViewController = { setActive: vi.fn(), stop: vi.fn() };
-    const loader = vi.fn(() => () => controller);
+    const controller: OwnerViewController = { setConfig: vi.fn(), setActive: vi.fn(), stop: vi.fn() };
+    const installer = vi.fn(() => controller);
+    const loader = vi.fn(() => installer);
     bootFrameBridge({ loadOwnerView: loader });
     window.dispatchEvent(new MessageEvent("message", {
-      data: { type: "ldu:page-tools-config", ownerOnlyEnabled: true },
+      data: { type: "ldu:page-tools-config", ownerOnlyEnabled: true, base64Enabled: false, autoBase64Enabled: true, externalLinksEnabled: true },
       origin: location.origin,
       source: window.parent,
     }));
     expect(loader).toHaveBeenCalledOnce();
+    expect(installer).toHaveBeenCalledWith(expect.objectContaining({ base64Enabled: false, autoBase64Enabled: true, externalLinksEnabled: true }));
+    window.dispatchEvent(new MessageEvent("message", {
+      data: { type: "ldu:page-tools-config", ownerOnlyEnabled: true, base64Enabled: false, autoBase64Enabled: false, externalLinksEnabled: false },
+      origin: location.origin,
+      source: window.parent,
+    }));
+    expect(controller.setConfig).toHaveBeenLastCalledWith({ ownerOnlyEnabled: true, base64Enabled: false, autoBase64Enabled: false, externalLinksEnabled: false });
     window.dispatchEvent(new MessageEvent("message", {
       data: { type: "ldu:frame-lifecycle", active: false },
       origin: location.origin,

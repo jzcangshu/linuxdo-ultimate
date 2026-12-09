@@ -2,6 +2,29 @@ export const APP_STYLE_ID = "linuxdo-ultimate-styles";
 export const EMBEDDED_STYLE_ID = "linuxdo-ultimate-embedded-styles";
 
 const BASE64_TOOL_STYLES = `
+.cooked .ldu-inline-base64 {
+  text-decoration-line: underline;
+  text-decoration-color: var(--tertiary, #0088cc);
+  cursor: pointer;
+}
+.cooked .ldu-inline-base64:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+.ldu-post-copy-status {
+  position: fixed;
+  z-index: 1000004;
+  bottom: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 4px 12px;
+  border: 1px solid var(--primary-low, #d9d9d9);
+  border-radius: 6px;
+  background: var(--secondary, white);
+  color: var(--primary, #222);
+  pointer-events: none;
+}
+
 [data-identifier="post-text-selection-toolbar"] .ldu-base64-trigger {
   flex: 0 0 auto;
 }
@@ -61,7 +84,8 @@ const BASE64_TOOL_STYLES = `
 .ldu-base64-field textarea { width: 100%; min-height: 92px; max-height: 220px; box-sizing: border-box; resize: vertical; border: 1px solid var(--ldu-border, #313131); border-radius: 4px; background: color-mix(in srgb, var(--ldu-text, #ddd) 5%, var(--ldu-surface, #222)); color: var(--ldu-text, #ddd); font: inherit; font-size: 13px; font-weight: 400; line-height: 1.5; padding: 9px 10px; }
 .ldu-base64-field textarea:focus { border-color: var(--ldu-accent, #0088cc); outline: 2px solid color-mix(in srgb, var(--ldu-accent, #0088cc) 35%, transparent); outline-offset: 1px; }
 .ldu-base64-output { background: color-mix(in srgb, var(--ldu-surface-muted, #2a2a2a) 78%, var(--ldu-surface, #222)); }
-.ldu-base64-mode { display: inline-flex; justify-self: start; padding: 2px; border: 1px solid var(--ldu-border, #313131); border-radius: 4px; background: var(--ldu-surface-muted, #2a2a2a); }
+.ldu-base64-options { display: flex; flex-wrap: wrap; gap: 8px; }
+.ldu-base64-mode { display: inline-flex; padding: 2px; border: 1px solid var(--ldu-border, #313131); border-radius: 4px; background: var(--ldu-surface-muted, #2a2a2a); }
 .ldu-base64-mode-button { min-width: 58px; padding: 5px 10px; border: 0; border-radius: 2px; background: transparent; color: var(--primary-medium, #aaa); cursor: pointer; font: inherit; font-size: 12px; font-weight: 600; }
 .ldu-base64-mode-button.is-active { background: var(--ldu-accent, #0088cc); color: #fff; }
 .ldu-base64-status { min-height: 18px; color: var(--primary-medium, #aaa); font-size: 12px; line-height: 1.5; }
